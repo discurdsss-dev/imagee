@@ -48,6 +48,7 @@ jobs:
           SOURCE_DIR="$(dirname "$(dirname "$BUILD_SCRIPT")")"
           export LEVI_PRELOADER_RUNTIME="$GITHUB_WORKSPACE/libpreloader.so"
           cd "$SOURCE_DIR"
+          sed -i 's/= open(source.c_str()/= ::open(source.c_str()/; s/= open(destination.c_str()/= ::open(destination.c_str()/' src/PhotoPicker.cpp
           python3 scripts/test_1024.py
           python3 scripts/test_anr_fix.py
           python3 scripts/test_map_resync.py
