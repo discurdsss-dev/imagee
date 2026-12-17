@@ -1,1 +1,69 @@
+name: LeviLauncher ARM64 Build
 
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'LeviColabBuild.zip'
+      - 'libpreloader.so'
+      - '.github/workflows/build.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install NDK r28c
+        run: |
+          sdkmanager "ndk;28.2.13676358"
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/28.2.13676358" >> "$GITHUB_ENV"
+
+      - name: Check build inputs
+        run: |
+          test -f LeviColabBuild.zip
+          test -f libpreloader.so
+
+      - name: Extract, test and build
+        run: |
+          mkdir source
+          unzip -q LeviColabBuild.zip -d source
+          BUILD_SCRIPT="$(find source -name build.sh -path '*/scripts/build.sh' -print -quit)"
+          test -n "$BUILD_SCRIPT"
+          SOURCE_DIR="$(dirname "$(dirname "$BUILD_SCRIPT")")"
+          export LEVI_PRELOADER_RUNTIME="$GITHUB_WORKSPACE/libpreloader.so"
+          cd "$SOURCE_DIR"
+
+          python3 scripts/test_1024.py
+          python3 scripts/test_anr_fix.py
+          python3 scripts/test_map_resync.py
+          python3 scripts/test_menu_schema.py
+          python3 scripts/test_photo_picker.py
+          python3 scripts/test_transparent_pixel.py
+
+          bash scripts/build.sh
+
+      - name: Collect build files
+        if: always()
+        run: |
+          mkdir -p output
+          find source -type f \( -name '*.levipack' -o -name '*.so' \) -exec cp --parents {} output/ \;
+
+      - name: Upload build artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: LeviLauncher-ARM64
+          path: output/
+          if-no-files-found: warn
